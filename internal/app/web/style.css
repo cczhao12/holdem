@@ -367,25 +367,33 @@ main {
 
 .seat .dealer.show { opacity: 1; }
 
+.bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+
+.bubblewrap { position: absolute; width: 0; height: 0; }
+.bubblewrap.pos-0 { left: 50%; top: 84%; }
+.bubblewrap.pos-1 { left: 13%; top: 71%; }
+.bubblewrap.pos-2 { left: 11%; top: 27%; }
+.bubblewrap.pos-3 { left: 50%; top: 17%; }
+.bubblewrap.pos-4 { left: 89%; top: 27%; }
+.bubblewrap.pos-5 { left: 87%; top: 71%; }
+
 .bubble {
   position: absolute;
-  bottom: calc(100% + 8px);
   left: 50%;
+  bottom: 68px;
   transform: translateX(-50%);
-  max-width: 150px;
-  padding: 6px 9px;
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 10px;
   border-radius: 12px;
   background: rgba(9, 21, 15, .96);
   border: 1px solid rgba(226, 189, 119, .32);
   color: #f1ece0;
   font-size: 11px;
-  line-height: 1.4;
-  text-align: center;
+  line-height: 1.45;
+  text-align: left;
   word-break: break-word;
   box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
-  z-index: 6;
-  pointer-events: none;
-  animation: bubbleIn .18s ease-out;
 }
 
 .bubble b {
@@ -394,19 +402,19 @@ main {
   font-weight: 600;
   color: var(--gold);
   margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-@keyframes bubbleIn {
-  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
+.bubble span { display: block; }
 
 /* 上排座位的气泡往桌内放，避免顶出桌面 */
-.seat.pos-2 .bubble,
-.seat.pos-3 .bubble,
-.seat.pos-4 .bubble {
+.bubblewrap.pos-2 .bubble,
+.bubblewrap.pos-3 .bubble,
+.bubblewrap.pos-4 .bubble {
   bottom: auto;
-  top: calc(100% + 8px);
+  top: 68px;
 }
 
 .seat.acting .plate {
@@ -652,6 +660,7 @@ main {
 
 /* ---------- 侧栏 ---------- */
 .panel {
+  position: relative;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -725,6 +734,50 @@ main {
   font-size: 12px;
   cursor: pointer;
 }
+
+.phrasebtn {
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phrases {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(10, 24, 17, .98);
+  border: 1px solid rgba(226, 189, 119, .25);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+  z-index: 20;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.phrases button {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05);
+  color: #dfe8e1;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.phrases button:active { background: rgba(226, 189, 119, .2); color: #ffe6b3; }
 
 /* ---------- 弹层 ---------- */
 .overlay {
@@ -880,6 +933,26 @@ main {
   .pos-3 { top: 19%; }
   .pos-4 { left: 88%; top: 28%; }
   .pos-5 { left: 86%; top: 69%; }
+
+  .bubblewrap.pos-0 { left: 50%; top: 82%; }
+  .bubblewrap.pos-1 { left: 14%; top: 69%; }
+  .bubblewrap.pos-2 { left: 12%; top: 28%; }
+  .bubblewrap.pos-3 { left: 50%; top: 19%; }
+  .bubblewrap.pos-4 { left: 88%; top: 28%; }
+  .bubblewrap.pos-5 { left: 86%; top: 69%; }
+  .bubble { max-width: 132px; bottom: 58px; font-size: 10px; }
+  .bubblewrap.pos-2 .bubble,
+  .bubblewrap.pos-3 .bubble,
+  .bubblewrap.pos-4 .bubble { top: 58px; }
+
+  .phrases {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-height: 48vh;
+    z-index: 50;
+  }
 
   .actionbar { padding: 6px 8px; min-height: 78px; }
   .btn { padding: 8px 13px; font-size: 12px; }

@@ -10,6 +10,7 @@
     board: $('#board'),
     street: $('#street'),
     seats: $('#seats'),
+    bubbles: $('#bubbles'),
     turninfo: $('#turninfo'),
     lobbybar: $('#lobbybar'),
     lobbybarInfo: $('#lobbybar-info'),
@@ -32,6 +33,8 @@
     chatlist: $('#chatlist'),
     chatform: $('#chatform'),
     chatinput: $('#chatinput'),
+    btnPhrases: $('#btn-phrases'),
+    phrases: $('#phrases'),
     lobby: $('#lobby'),
     nickname: $('#nickname'),
     seatpick: $('#seatpick'),
@@ -59,7 +62,7 @@
   let selectedSeat = -1;
   let raiseOpen = false;
   let chatAtBottom = true;
-  const sig = { seats: '', board: '', pick: '', log: '', chat: '' };
+  const sig = { seats: '', board: '', pick: '', log: '', chat: '', bubbles: '' };
 
   function paint(node, html, key) {
     if (sig[key] === html) return;
@@ -89,6 +92,13 @@
     const pool = NAME_POOL.filter((n) => n !== cur);
     return pool[Math.floor(Math.random() * pool.length)] || NAME_POOL[0];
   }
+
+  const PHRASES = [
+    '这把我跟了', '不好意思，全下了', '你诈我？', '牌不错，可惜我更好',
+    '手气来了挡不住', '稳住，别慌', '这把弃了，下把再说', '你这也太凶了',
+    '让我想想…', '今天手气不行', '承让承让', '河牌救我',
+    '打得好', '敢跟吗？', '我这牌也敢跟？', '再来一局',
+  ];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -169,6 +179,7 @@
 
     renderBoard(s);
     renderSeats(s);
+    renderBubbles(s);
     renderActions(s);
     renderLog(s);
     renderChat(s);
@@ -237,7 +248,6 @@
           </div>
           <div class="dealer ${p.dealer ? 'show' : ''}">D</div>
           ${timer}
-          ${p.bubble ? `<div class="bubble"><b>${esc(p.name)}</b>${esc(p.bubble)}</div>` : ''}
         </div>`;
     }
     paint(el.seats, html, 'seats');
@@ -266,10 +276,17 @@
 
     if (!s.started) {
       if (mySeat >= 0) {
+        const waitingOthers = (s.seats || [])
+          .filter((p) => p.state === 'seated' && !p.ready && p.seat !== mySeat)
+          .map((p) => p.name);
         el.lobbybarInfo.textContent = `已准备 ${s.readyCount}/${s.seatedCount} 人 · 空位由电脑补齐`;
-        el.turninfo.textContent = s.meReady
-          ? '已准备，等待其他玩家…'
-          : '全部玩家准备后开局';
+        if (s.meReady) {
+          el.turninfo.textContent = waitingOthers.length
+            ? `已准备，等待 ${waitingOthers.join('、')} 准备`
+            : '全员已准备，正在开局…';
+        } else {
+          el.turninfo.textContent = `已准备 ${s.readyCount}/${s.seatedCount} 人，点「准备」参赛`;
+        }
         $('#btn-start').textContent = s.meReady ? '取消准备' : '准备';
         el.turninfo.classList.remove('mine');
       } else {
@@ -362,6 +379,18 @@
       </div>`).join('');
     paint(el.chatlist, html, 'chat');
     if (nearBottom) el.chatlist.scrollTop = el.chatlist.scrollHeight;
+  }
+
+  // 气泡单独一层渲染，不跟着座位一起刷新，避免每秒重绘导致闪烁
+  function renderBubbles(s) {
+    const rot = mySeat >= 0 ? mySeat : 0;
+    let html = '';
+    for (const p of s.seats) {
+      if (!p.bubble) continue;
+      const pos = mySeat >= 0 ? (p.seat - rot + 6) % 6 : p.seat;
+      html += `<div class="bubblewrap pos-${pos}"><div class="bubble"><b>${esc(p.name)}</b><span>${esc(p.bubble)}</span></div></div>`;
+    }
+    paint(el.bubbles, html, 'bubbles');
   }
 
   function renderOverlay(s) {
@@ -595,6 +624,7 @@
       el.log.classList.toggle('hidden', isChat);
       el.chatlist.classList.toggle('hidden', !isChat);
       el.chatform.classList.toggle('hidden', !isChat);
+      if (!isChat) el.phrases.classList.add('hidden');
       if (isChat) el.chatlist.scrollTop = el.chatlist.scrollHeight;
     });
   });
@@ -605,6 +635,23 @@
     if (!text) return;
     send({ t: 'chat', text });
     el.chatinput.value = '';
+    el.phrases.classList.add('hidden');
+  });
+
+  el.phrases.innerHTML = PHRASES
+    .map((p, i) => `<button type="button" data-i="${i}">${esc(p)}</button>`)
+    .join('');
+
+  el.btnPhrases.addEventListener('click', (e) => {
+    e.preventDefault();
+    el.phrases.classList.toggle('hidden');
+  });
+
+  el.phrases.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]');
+    if (!b) return;
+    send({ t: 'chat', text: PHRASES[Number(b.dataset.i)] });
+    el.phrases.classList.add('hidden');
   });
 
   el.nickname.value = store.name;
