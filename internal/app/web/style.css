@@ -417,8 +417,9 @@ main {
 
 /* ---------- 操作区 ---------- */
 .actionbar {
+  position: relative;
   flex: 0 0 auto;
-  min-height: 66px;
+  min-height: 88px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -431,9 +432,15 @@ main {
 }
 
 .turninfo {
+  height: 16px;
+  line-height: 16px;
+  max-width: 78%;
   font-size: 12px;
   color: var(--muted);
   letter-spacing: .04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .turninfo.mine { color: var(--gold); font-weight: 600; }
@@ -485,61 +492,118 @@ main {
   color: var(--muted);
 }
 
-.raisebox {
+.leavebtn {
+  position: absolute;
+  right: 10px;
+  top: 7px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.leavebtn:hover { color: #f0b1a9; border-color: rgba(201, 72, 60, .45); }
+
+.awaybar {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
-  justify-content: center;
-  width: min(760px, 100%);
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 38px;
+}
+
+.raisepanel {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 20px));
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(rgba(18, 36, 27, .98), rgba(9, 20, 15, .99));
+  border: 1px solid rgba(226, 189, 119, .3);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .raisehead {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  justify-content: center;
+  gap: 8px;
 }
 
 .raisehead input {
-  width: 92px;
-  padding: 7px 8px;
-  border-radius: 8px;
+  width: 116px;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: 10px;
   border: 1px solid rgba(226, 189, 119, .35);
-  background: rgba(0, 0, 0, .3);
+  background: rgba(0, 0, 0, .32);
   color: #ffe6b3;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  -moz-appearance: textfield;
 }
+
+.raisehead input::-webkit-outer-spin-button,
+.raisehead input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 .raisehead input:focus { outline: 1px solid var(--gold); }
 
-.raisehead .unit { font-size: 11px; }
+.raisehead .unit { font-size: 11px; color: var(--muted); }
 
-#raise-slider {
-  flex: 1 1 220px;
-  min-width: 160px;
-  accent-color: var(--gold);
-  height: 22px;
+.stepbtn {
+  width: 54px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .06);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
 }
 
-.quick { display: flex; gap: 6px; }
+.stepbtn:active { background: rgba(226, 189, 119, .2); }
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
 
 .quick button {
+  min-height: 40px;
   font-family: inherit;
-  font-size: 11px;
-  padding: 5px 10px;
-  border-radius: 8px;
+  font-size: 12px;
+  padding: 6px 2px;
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.quick button:hover { color: var(--gold); border-color: rgba(226, 189, 119, .4); }
+.quick button:active { background: rgba(226, 189, 119, .16); color: #ffe6b3; }
+
+.raisefoot { display: flex; gap: 8px; }
+.raisefoot .btn { flex: 1; min-height: 44px; }
 
 /* ---------- 侧栏 ---------- */
 .panel {
@@ -689,6 +753,13 @@ main {
 .seatpick button:hover:not(:disabled) { border-color: rgba(226, 189, 119, .5); }
 .seatpick button:disabled { opacity: .4; cursor: not-allowed; }
 
+.seatpick button.selected {
+  border-color: var(--gold);
+  background: rgba(226, 189, 119, .16);
+  color: #ffe6b3;
+  box-shadow: 0 0 0 1px rgba(226, 189, 119, .35) inset;
+}
+
 .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
 .hint { margin: 14px 0 0; font-size: 11px; color: var(--muted); line-height: 1.6; }
@@ -745,11 +816,11 @@ main {
   .pos-4 { left: 88%; top: 28%; }
   .pos-5 { left: 86%; top: 69%; }
 
-  .actionbar { padding: 6px 8px; min-height: 54px; }
+  .actionbar { padding: 6px 8px; min-height: 78px; }
   .btn { padding: 8px 13px; font-size: 12px; }
-  .raisebox { gap: 8px; }
-  #raise-slider { flex-basis: 120px; }
-  .raisehead input { width: 74px; }
+  .raisehead input { width: 96px; height: 44px; font-size: 20px; }
+  .stepbtn { width: 48px; height: 44px; }
+  .quick button { min-height: 38px; font-size: 11px; }
 
   .panel { border-radius: 12px; }
   .list { font-size: 11px; padding: 8px 10px; }

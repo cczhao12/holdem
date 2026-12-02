@@ -164,7 +164,7 @@ func (r *Room) tick() {
 	if p == nil || p.Status != engine.Active {
 		return
 	}
-	if p.Bot {
+	if p.Bot || p.Managed {
 		if r.botAt.IsZero() {
 			r.botAt = now.Add(time.Duration(600+g.Rand().Intn(900)) * time.Millisecond)
 			return
@@ -507,6 +507,40 @@ func (r *Room) restart(c *Client) error {
 	return nil
 }
 
+func (r *Room) setAway(c *Client, away bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	m := c.member
+	if m == nil || m.Seat < 0 {
+		return errors.New("你没有入座")
+	}
+	g := r.game
+	if g == nil || !r.started {
+		return errors.New("比赛还没开始")
+	}
+	p := g.Players[m.Seat]
+	if p == nil {
+		return errors.New("座位无效")
+	}
+	if away {
+		if p.Managed {
+			return nil
+		}
+		g.ForceFold(m.Seat)
+		p.Managed = true
+		r.turnEnd = time.Time{}
+		r.botAt = time.Time{}
+		r.addLogLocked(m.Name + " 离开牌桌，交由电脑托管")
+		return nil
+	}
+	if !p.Managed {
+		return nil
+	}
+	p.Managed = false
+	r.addLogLocked(m.Name + " 回到牌桌")
+	return nil
+}
+
 func (r *Room) act(c *Client, action string, amount int) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -587,6 +621,14 @@ func (r *Room) handle(c *Client, m inMsg) {
 		}
 	case "chat":
 		r.say(c, m.Text)
+	case "away":
+		if err := r.setAway(c, true); err != nil {
+			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
+		}
+	case "back":
+		if err := r.setAway(c, false); err != nil {
+			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
+		}
 	}
 }
 
@@ -609,6 +651,7 @@ type seatView struct {
 	Bet    int           `json:"bet"`
 	State  string        `json:"state"`
 	Bot    bool          `json:"bot"`
+	Away   bool          `json:"away"`
 	Action string        `json:"action"`
 	Cards  []engine.Card `json:"cards"`
 	Winner int           `json:"winner"`
@@ -645,6 +688,7 @@ type stateView struct {
 	Over         bool                `json:"over"`
 	Winner       string              `json:"winner"`
 	MySeat       int                 `json:"mySeat"`
+	MeAway       bool                `json:"meAway"`
 	Log          []string            `json:"log"`
 	Chat         []ChatLine          `json:"chat"`
 	HumanAlive   int                 `json:"humanAlive"`
@@ -705,6 +749,9 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 	st.Alive = g.AliveCount()
 	st.HumanAlive = g.HumanAlive()
 
+	if mySeat >= 0 && g.Players[mySeat] != nil {
+		st.MeAway = g.Players[mySeat].Managed
+	}
 	if mySeat >= 0 && mySeat == g.Acting {
 		l := g.Legal(mySeat)
 		st.CanCheck = l.CanCheck
@@ -732,6 +779,7 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 			sv.Bet = p.Bet
 			sv.State = p.Status.String()
 			sv.Bot = p.Bot
+			sv.Away = p.Managed
 			sv.Action = p.Action
 			sv.Winner = p.Winner
 			sv.Hand = p.Hand

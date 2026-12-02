@@ -34,8 +34,9 @@
       <div class="seats" id="seats"></div>
     </div>
 
-    <div class="actionbar">
+    <div class="actionbar" id="actionbar">
       <div class="turninfo" id="turninfo">正在连接…</div>
+      <button class="leavebtn hidden" id="btn-away">离开</button>
 
       <div class="lobbybar hidden" id="lobbybar">
         <span id="lobbybar-info">已入座 1 人</span>
@@ -50,17 +51,28 @@
         <button class="btn allin" data-act="allin">全下</button>
       </div>
 
-      <div class="raisebox hidden" id="raisebox">
+      <div class="awaybar hidden" id="awaybar">
+        <span>你已离开牌桌，电脑正在托管</span>
+        <button class="btn primary" id="btn-back">回到牌桌</button>
+      </div>
+
+      <div class="raisepanel hidden" id="raisepanel">
         <div class="raisehead">
-          <span>加注到</span>
+          <button class="stepbtn" id="step-down" type="button">−</button>
           <input type="number" id="raise-amount" inputmode="numeric">
+          <button class="stepbtn" id="step-up" type="button">＋</button>
           <span class="unit">筹码</span>
         </div>
-        <input type="range" id="raise-slider">
         <div class="quick">
-          <button data-q="0.5">½ 池</button>
-          <button data-q="0.75">¾ 池</button>
-          <button data-q="1">1 池</button>
+          <button type="button" data-q="min">最小</button>
+          <button type="button" data-q="0.5">½ 池</button>
+          <button type="button" data-q="0.75">¾ 池</button>
+          <button type="button" data-q="1">1 池</button>
+          <button type="button" data-q="allin">全下</button>
+        </div>
+        <div class="raisefoot">
+          <button class="btn ghost" id="btn-raise-cancel" type="button">取消</button>
+          <button class="btn primary" id="btn-raise-confirm" type="button">确认加注</button>
         </div>
       </div>
 
@@ -98,10 +110,10 @@
     <div class="seatpick" id="seatpick"></div>
 
     <div class="modal-actions">
-      <button class="btn primary" id="btn-sit">坐下</button>
+      <button class="btn primary" id="btn-sit" disabled>先选一个空位</button>
       <button class="btn ghost" id="btn-watch">先旁观</button>
     </div>
-    <p class="hint" id="lobby-hint">点一个空位坐下。人不够时，电脑会补齐到 6 人。</p>
+    <p class="hint" id="lobby-hint">先点一个空位选中，再点「坐下」。人不够时，电脑会补齐到 6 人。</p>
   </div>
 </div>
 

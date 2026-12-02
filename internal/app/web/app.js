@@ -14,11 +14,18 @@
     lobbybar: $('#lobbybar'),
     lobbybarInfo: $('#lobbybar-info'),
     actions: $('#actions'),
-    raisebox: $('#raisebox'),
+    actionbar: $('#actionbar'),
+    raisepanel: $('#raisepanel'),
+    awaybar: $('#awaybar'),
+    btnAway: $('#btn-away'),
+    btnBack: $('#btn-back'),
+    btnRaiseConfirm: $('#btn-raise-confirm'),
+    btnRaiseCancel: $('#btn-raise-cancel'),
+    stepUp: $('#step-up'),
+    stepDown: $('#step-down'),
     spectate: $('#spectate'),
     btnCall: $('#btn-call'),
     btnRaise: $('#btn-raise'),
-    slider: $('#raise-slider'),
     amount: $('#raise-amount'),
     log: $('#log'),
     chatlist: $('#chatlist'),
@@ -48,6 +55,8 @@
   let wasOver = false;
   let turnKey = '';
   let toastTimer = 0;
+  let selectedSeat = -1;
+  let raiseOpen = false;
   let chatAtBottom = true;
   const sig = { seats: '', board: '', pick: '', log: '', chat: '' };
 
@@ -198,7 +207,7 @@
           <div class="cards">${cards}</div>
           <div class="plate">
             ${showAct ? `<div class="act show">${esc(p.action)}</div>` : ''}
-            <div class="nm">${esc(nm)}${p.bot ? '<span class="badge">电脑</span>' : ''}${p.me ? '<span class="badge">你</span>' : ''}</div>
+            <div class="nm">${esc(nm)}${p.bot ? '<span class="badge">电脑</span>' : ''}${p.away ? '<span class="badge">托管</span>' : ''}${p.me ? '<span class="badge">你</span>' : ''}</div>
             <div class="ch">${ch}</div>
             ${s.started && p.winner > 0 ? `<div class="won">+${fmt(p.winner)}</div>` : ''}
             ${s.started && p.hand && (p.me || (s.showdown && s.showdown.length)) ? `<div class="handname">${esc(p.hand)}</div>` : ''}
@@ -213,11 +222,16 @@
   function renderActions(s) {
     const over = s.phase === 'over';
     const running = s.started && mySeat >= 0;
-    const myTurn = running && s.acting === mySeat && !over;
+    const away = running && s.meAway;
+    const myTurn = running && s.acting === mySeat && !over && !away;
+
+    if (!myTurn && raiseOpen) raiseOpen = false;
 
     el.lobbybar.classList.toggle('hidden', s.started || mySeat < 0);
-    el.actions.classList.toggle('hidden', !running);
-    el.raisebox.classList.toggle('hidden', !(myTurn && s.canRaise));
+    el.actions.classList.toggle('hidden', !running || away);
+    el.awaybar.classList.toggle('hidden', !away);
+    el.btnAway.classList.toggle('hidden', !running || away || over);
+    el.raisepanel.classList.toggle('hidden', !(myTurn && raiseOpen && s.canRaise));
 
     const showSpectate = mySeat < 0 && (s.started || watched);
     el.spectate.classList.toggle('hidden', !showSpectate);
@@ -240,6 +254,9 @@
 
     if (over) {
       el.turninfo.textContent = `比赛结束 · ${s.winner} 获胜`;
+      el.turninfo.classList.remove('mine');
+    } else if (away) {
+      el.turninfo.textContent = '已托管 · 电脑替你行动';
       el.turninfo.classList.remove('mine');
     } else if (myTurn) {
       el.turninfo.textContent = s.left > 0 ? `轮到你行动 · ${s.left}s` : '轮到你行动';
@@ -275,21 +292,28 @@
       const key = `${s.handNo}:${s.acting}:${s.currentBet}:${s.minRaiseTo}`;
       if (key !== turnKey) {
         turnKey = key;
-        setRaiseRange(s);
+        if (!raiseOpen) setRaise(s.minRaiseTo);
       }
     }
+    if (myTurn && raiseOpen) updateRaiseConfirm();
   }
 
-  function setRaiseRange(s) {
-    const min = Math.max(0, s.minRaiseTo || 0);
-    const max = Math.max(min, s.maxRaiseTo || min);
-    el.slider.min = min;
-    el.slider.max = max;
-    el.slider.step = s.bb || 1;
-    el.slider.value = min;
-    el.amount.value = min;
-    el.amount.min = min;
-    el.amount.max = max;
+  function clampRaise(v) {
+    if (!st) return 0;
+    v = Math.round(Number(v) || 0);
+    return Math.max(st.minRaiseTo, Math.min(st.maxRaiseTo, v));
+  }
+
+  function setRaise(v) {
+    const val = clampRaise(v);
+    el.amount.value = val;
+    updateRaiseConfirm();
+  }
+
+  function updateRaiseConfirm() {
+    const val = clampRaise(el.amount.value);
+    el.btnRaiseConfirm.textContent = `加注到 ${fmt(val)}`;
+    el.btnRaiseConfirm.dataset.amount = String(val);
   }
 
   function renderLog(s) {
@@ -342,22 +366,45 @@
   function renderSeatPick(s) {
     const html = s.seats.map((p) => {
       const taken = p.state !== 'empty';
-      return `<button data-seat="${p.seat}" ${taken ? 'disabled' : ''}>${p.seat + 1} 号 · ${taken ? esc(p.name) : '空位'}</button>`;
+      if (taken && p.seat === selectedSeat) selectedSeat = -1;
+      const sel = !taken && p.seat === selectedSeat;
+      return `<button data-seat="${p.seat}" class="${sel ? 'selected' : ''}" ${taken ? 'disabled' : ''}>${p.seat + 1} 号 · ${taken ? esc(p.name) : '空位'}</button>`;
     }).join('');
     paint(el.seatpick, html, 'pick');
+    updateSitBtn();
+  }
+
+  function updateSitBtn() {
+    const btn = $('#btn-sit');
+    if (!btn) return;
+    btn.disabled = selectedSeat < 0;
+    btn.textContent = selectedSeat >= 0 ? `坐在 ${selectedSeat + 1} 号` : '先选一个空位';
   }
 
   // ---------- 交互 ----------
-  el.seatpick.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-seat]');
-    if (!btn || btn.disabled) return;
+  function sitDown(seat) {
     const name = el.nickname.value.trim();
     if (name) {
       store.name = name;
       send({ t: 'hello', id: store.id, name });
     }
-    send({ t: 'sit', seat: Number(btn.dataset.seat) });
+    send({ t: 'sit', seat });
     watched = false;
+    selectedSeat = -1;
+  }
+
+  el.seatpick.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-seat]');
+    if (!btn || btn.disabled) return;
+    selectedSeat = Number(btn.dataset.seat);
+    if (st) renderSeatPick(st);
+    el.lobbyHint.textContent = `已选中 ${selectedSeat + 1} 号位，点下面「坐在 ${selectedSeat + 1} 号」确认。`;
+  });
+
+  el.seatpick.addEventListener('dblclick', (e) => {
+    const btn = e.target.closest('button[data-seat]');
+    if (!btn || btn.disabled) return;
+    sitDown(Number(btn.dataset.seat));
   });
 
   $('#btn-watch').addEventListener('click', () => {
@@ -369,10 +416,15 @@
     if (st && st.started) return;
     watched = false;
     el.lobby.classList.remove('hidden');
+    if (st) renderSeatPick(st);
   });
 
   $('#btn-sit').addEventListener('click', () => {
-    el.lobbyHint.textContent = '点上面的空位坐下。';
+    if (selectedSeat < 0) {
+      el.lobbyHint.textContent = '先点上面一个空位，再点这里确认。';
+      return;
+    }
+    sitDown(selectedSeat);
   });
 
   $('#btn-start').addEventListener('click', () => send({ t: 'start' }));
@@ -381,6 +433,14 @@
     send({ t: 'stand' });
     watched = false;
   });
+
+  el.btnAway.addEventListener('click', () => {
+    send({ t: 'away' });
+    closeRaise();
+    toast('已交给电脑托管，随时可以回来');
+  });
+
+  el.btnBack.addEventListener('click', () => send({ t: 'back' }));
 
   $('#btn-close-result').addEventListener('click', () => {
     dismissed = true;
@@ -393,44 +453,85 @@
     send({ t: 'restart' });
   });
 
+  function openRaise() {
+    if (!st || !st.canRaise) return;
+    raiseOpen = true;
+    setRaise(st.minRaiseTo);
+    el.raisepanel.classList.remove('hidden');
+  }
+
+  function closeRaise() {
+    raiseOpen = false;
+    el.raisepanel.classList.add('hidden');
+  }
+
   el.actions.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-act]');
     if (!btn || btn.disabled) return;
     const act = btn.dataset.act;
     if (act === 'raise') {
-      const amt = Number(el.amount.value);
-      if (!Number.isFinite(amt)) return toast('请输入加注额');
-      send({ t: 'act', action: 'raise', amount: amt });
-    } else if (act === 'call') {
+      if (raiseOpen) closeRaise();
+      else openRaise();
+      return;
+    }
+    if (act === 'call') {
       send({ t: 'act', action: st && st.canCheck ? 'check' : 'call' });
     } else {
       send({ t: 'act', action: act });
     }
   });
 
-  el.slider.addEventListener('input', () => {
-    el.amount.value = el.slider.value;
+  el.btnRaiseConfirm.addEventListener('click', () => {
+    const amt = clampRaise(el.amount.value);
+    send({ t: 'act', action: 'raise', amount: amt });
+    closeRaise();
   });
 
-  el.amount.addEventListener('input', () => {
-    let v = Number(el.amount.value);
-    if (!Number.isFinite(v)) return;
-    if (st) {
-      v = Math.max(st.minRaiseTo, Math.min(st.maxRaiseTo, v));
+  el.btnRaiseCancel.addEventListener('click', closeRaise);
+
+  el.amount.addEventListener('input', updateRaiseConfirm);
+  el.amount.addEventListener('blur', () => setRaise(el.amount.value));
+  el.amount.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      el.btnRaiseConfirm.click();
     }
-    el.slider.value = v;
   });
 
-  document.querySelectorAll('.quick button').forEach((b) => {
+  document.querySelectorAll('.raisepanel .quick button').forEach((b) => {
     b.addEventListener('click', () => {
       if (!st) return;
-      const q = Number(b.dataset.q);
-      let to = Math.round((st.currentBet + st.pot * q) / (st.bb || 1)) * (st.bb || 1);
-      to = Math.max(st.minRaiseTo, Math.min(st.maxRaiseTo, to));
-      el.amount.value = to;
-      el.slider.value = to;
+      const q = b.dataset.q;
+      if (q === 'min') return setRaise(st.minRaiseTo);
+      if (q === 'allin') return setRaise(st.maxRaiseTo);
+      const frac = Number(q);
+      let to = Math.round((st.currentBet + st.pot * frac) / (st.bb || 1)) * (st.bb || 1);
+      setRaise(to);
     });
   });
+
+  function bindStep(btn, dir) {
+    let holdT = 0;
+    let repeatT = 0;
+    const step = () => setRaise(Number(el.amount.value) + dir * (st ? st.bb : 1));
+    const stop = () => {
+      clearTimeout(holdT);
+      clearInterval(repeatT);
+      holdT = 0;
+      repeatT = 0;
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      step();
+      holdT = setTimeout(() => { repeatT = setInterval(step, 110); }, 380);
+    });
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointerleave', stop);
+    btn.addEventListener('pointercancel', stop);
+  }
+
+  bindStep(el.stepUp, 1);
+  bindStep(el.stepDown, -1);
 
   document.querySelectorAll('.tab').forEach((t) => {
     t.addEventListener('click', () => {
@@ -453,10 +554,15 @@
 
   el.nickname.value = store.name;
   el.nickname.addEventListener('focus', () => el.nickname.select());
+  updateSitBtn();
 
   document.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
+    if (e.key === 'Escape' && raiseOpen) {
+      closeRaise();
+      return;
+    }
     if (!st || !st.started || st.acting !== mySeat) return;
     const k = e.key.toLowerCase();
     if (k === 'f') { e.preventDefault(); send({ t: 'act', action: 'fold' }); }
@@ -466,7 +572,8 @@
     }
     if (k === 'r' && st.canRaise) {
       e.preventDefault();
-      send({ t: 'act', action: 'raise', amount: Number(el.amount.value) });
+      if (raiseOpen) closeRaise();
+      else openRaise();
     }
   });
 

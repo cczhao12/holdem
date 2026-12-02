@@ -256,6 +256,30 @@ func TestHeadsUpShortSmallBlind(t *testing.T) {
 	}
 }
 
+func TestForceFold(t *testing.T) {
+	ps := []*Player{
+		{Seat: 0, Chips: 1000}, {Seat: 1, Chips: 1000}, {Seat: 2, Chips: 1000},
+		{Seat: 3}, {Seat: 4}, {Seat: 5},
+	}
+	g := NewGame(ps, 10)
+	g.StartHand()
+	acting := g.Acting
+	g.ForceFold(acting)
+	if g.Players[acting].Status != Folded {
+		t.Fatalf("离开的玩家应被弃牌")
+	}
+	if g.Acting == acting {
+		t.Fatalf("弃牌后行动位应推进")
+	}
+	sum := 0
+	for _, p := range g.Players {
+		sum += p.Chips + p.Bet
+	}
+	if sum != 3000 {
+		t.Fatalf("筹码不守恒: %d", sum)
+	}
+}
+
 func BenchmarkBotDecide(b *testing.B) {
 	ps := make([]*Player, MaxSeats)
 	for i := range ps {

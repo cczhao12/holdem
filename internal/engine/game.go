@@ -52,20 +52,21 @@ func (s Status) String() string {
 }
 
 type Player struct {
-	ID     string
-	Name   string
-	Bot    bool
-	Seat   int
-	Chips  int
-	Hole   [2]Card
-	Bet    int // 本轮已下注
-	Total  int // 本手累计投入（算边池用）
-	Status Status
-	Acted  bool
-	Action string
-	Winner int
-	Hand   string
-	Shown  bool
+	ID      string
+	Name    string
+	Bot     bool
+	Managed bool // 真人离开后由电脑托管
+	Seat    int
+	Chips   int
+	Hole    [2]Card
+	Bet     int // 本轮已下注
+	Total   int // 本手累计投入（算边池用）
+	Status  Status
+	Acted   bool
+	Action  string
+	Winner  int
+	Hand    string
+	Shown   bool
 }
 
 type ShowResult struct {
@@ -565,6 +566,24 @@ func (g *Game) doRaise(p *Player, to int) error {
 		p.Action = fmt.Sprintf("%s %d", verb, to)
 	}
 	return nil
+}
+
+// ForceFold 让某个座位立即弃牌（玩家中途离开时用），不要求轮到他。
+func (g *Game) ForceFold(seat int) {
+	if !g.bettingPhase() || seat < 0 || seat >= len(g.Players) {
+		return
+	}
+	p := g.Players[seat]
+	if p == nil || p.Status == Folded || p.Status == Out || p.Status == AllIn {
+		return
+	}
+	wasActing := g.Acting == seat
+	p.Status = Folded
+	p.Acted = true
+	p.Action = "离开"
+	if wasActing {
+		g.afterAction(seat)
+	}
 }
 
 func (g *Game) afterAction(seat int) {
