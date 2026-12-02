@@ -73,6 +73,22 @@
     set name(v) { localStorage.setItem('poker_name', v); },
   };
 
+  const hadName = !!store.name;
+
+  const NAME_POOL = [
+    '梭哈小王子', '只会跟注', '河牌杀手', '铁头娃', '慢打大师',
+    '弃牌机器', '全下狂魔', '佛系玩家', '牌桌老六', '不服就干',
+    '冷静的鱼', '闷声发财', '一缺三', '今晚吃鱼', '葫芦侠',
+    '三条腿的猫', '同花顺子', '老张头', '碰碰胡', '深水炸弹',
+    '摸鱼选手', '牌品即人品', '来都来了', '就差一张',
+  ];
+
+  function pickName() {
+    const cur = el.nickname.value;
+    const pool = NAME_POOL.filter((n) => n !== cur);
+    return pool[Math.floor(Math.random() * pool.length)] || NAME_POOL[0];
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -122,8 +138,14 @@
   function onMsg(m) {
     if (m.t === 'welcome') {
       store.id = m.id;
-      store.name = m.name;
-      if (!el.nickname.value) el.nickname.value = m.name;
+      if (!hadName) {
+        const n = pickName();
+        store.name = n;
+        el.nickname.value = n;
+      } else {
+        store.name = m.name;
+        if (!el.nickname.value) el.nickname.value = m.name;
+      }
       return;
     }
     if (m.t === 'err') { toast(m.msg); return; }
@@ -214,6 +236,7 @@
           </div>
           <div class="dealer ${p.dealer ? 'show' : ''}">D</div>
           ${timer}
+          ${p.bubble ? `<div class="bubble"><b>${esc(p.name)}</b>${esc(p.bubble)}</div>` : ''}
         </div>`;
     }
     paint(el.seats, html, 'seats');
@@ -410,6 +433,13 @@
   $('#btn-watch').addEventListener('click', () => {
     watched = true;
     el.lobby.classList.add('hidden');
+  });
+
+  $('#btn-randomname').addEventListener('click', () => {
+    const n = pickName();
+    el.nickname.value = n;
+    store.name = n;
+    el.lobbyHint.textContent = `就叫「${n}」，不满意再摇一次。`;
   });
 
   $('#btn-opensit').addEventListener('click', () => {

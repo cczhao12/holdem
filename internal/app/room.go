@@ -38,6 +38,11 @@ type ChatLine struct {
 	At        string `json:"at"`
 }
 
+type chatBubble struct {
+	Text  string
+	Until time.Time
+}
+
 type Client struct {
 	conn   *wsConn
 	send   chan []byte
@@ -104,6 +109,7 @@ type Room struct {
 	humans    int
 	log       []string
 	chat      []ChatLine
+	bubbles   map[int]chatBubble
 	botAt     time.Time
 	handEndAt time.Time
 	turnEnd   time.Time
@@ -115,6 +121,7 @@ func NewRoom() *Room {
 	r := &Room{
 		members:  make(map[string]*Member),
 		clients:  make(map[*Client]bool),
+		bubbles:  make(map[int]chatBubble),
 		turnSecs: TurnSeconds,
 	}
 	go r.loop()
@@ -593,6 +600,9 @@ func (r *Room) say(c *Client, text string) {
 	if len(r.chat) > 60 {
 		r.chat = r.chat[len(r.chat)-60:]
 	}
+	if m.Seat >= 0 {
+		r.bubbles[m.Seat] = chatBubble{Text: text, Until: time.Now().Add(8 * time.Second)}
+	}
 }
 
 func (r *Room) handle(c *Client, m inMsg) {
@@ -656,6 +666,7 @@ type seatView struct {
 	Cards  []engine.Card `json:"cards"`
 	Winner int           `json:"winner"`
 	Hand   string        `json:"hand"`
+	Bubble string        `json:"bubble"`
 	Dealer bool          `json:"dealer"`
 	SB     bool          `json:"sb"`
 	BB     bool          `json:"bb"`
@@ -795,6 +806,13 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 			show := p.Shown || seat == mySeat
 			if show && p.Hole[0].Valid() {
 				sv.Cards = []engine.Card{p.Hole[0], p.Hole[1]}
+			}
+			if b, ok := r.bubbles[seat]; ok {
+				if time.Now().Before(b.Until) {
+					sv.Bubble = b.Text
+				} else {
+					delete(r.bubbles, seat)
+				}
 			}
 		} else {
 			sv.State = "empty"
