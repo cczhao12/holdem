@@ -242,7 +242,7 @@
           <div class="cards">${cards}</div>
           <div class="plate">
             ${showAct ? `<div class="act show">${esc(p.action)}</div>` : ''}
-            <div class="nm">${esc(nm)}${p.bot ? '<span class="badge">电脑</span>' : ''}${p.away ? '<span class="badge">托管</span>' : ''}${p.me ? '<span class="badge">你</span>' : ''}</div>
+            <div class="nm">${esc(nm)}${p.bot ? `<span class="badge style-${esc(p.styleKey || 'solid')}" title="电脑玩家 · ${esc(p.style || '稳健')}">${esc(p.style || '电脑')}</span>` : ''}${p.away ? '<span class="badge">托管</span>' : ''}${p.me ? '<span class="badge">你</span>' : ''}</div>
             <div class="ch">${ch}</div>
             ${s.started && p.winner > 0 ? `<div class="won">+${fmt(p.winner)}</div>` : ''}
             ${s.started && p.hand && (p.me || (s.showdown && s.showdown.length)) ? `<div class="handname">${esc(p.hand)}</div>` : ''}

@@ -56,6 +56,7 @@ type Player struct {
 	Name    string
 	Bot     bool
 	Managed bool // 真人离开后由电脑托管
+	Style   string
 	Seat    int
 	Chips   int
 	Hole    [2]Card

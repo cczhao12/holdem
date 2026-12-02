@@ -280,6 +280,28 @@ func TestForceFold(t *testing.T) {
 	}
 }
 
+func TestBotStyles(t *testing.T) {
+	keys := BotStyleKeys()
+	if len(keys) < 4 {
+		t.Fatalf("性格种类太少: %d", len(keys))
+	}
+	seen := map[string]bool{}
+	for _, k := range keys {
+		if seen[k] {
+			t.Fatalf("性格键重复: %s", k)
+		}
+		seen[k] = true
+		if BotStyleLabel(k) == "" {
+			t.Fatalf("性格 %s 缺少中文名", k)
+		}
+	}
+	// 未设置性格的电脑回落到稳健
+	p := &Player{Style: ""}
+	if styleOf(p).Key != "solid" {
+		t.Fatalf("默认性格应为 solid，实际 %s", styleOf(p).Key)
+	}
+}
+
 func BenchmarkBotDecide(b *testing.B) {
 	ps := make([]*Player, MaxSeats)
 	for i := range ps {
