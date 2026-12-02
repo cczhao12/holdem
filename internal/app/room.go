@@ -110,6 +110,7 @@ type Room struct {
 	log       []string
 	chat      []ChatLine
 	bubbles   map[int]chatBubble
+	ready     map[string]bool
 	botAt     time.Time
 	handEndAt time.Time
 	turnEnd   time.Time
@@ -122,6 +123,7 @@ func NewRoom() *Room {
 		members:  make(map[string]*Member),
 		clients:  make(map[*Client]bool),
 		bubbles:  make(map[int]chatBubble),
+		ready:    make(map[string]bool),
 		turnSecs: TurnSeconds,
 	}
 	go r.loop()
@@ -347,8 +349,12 @@ func (r *Room) removeClient(c *Client) {
 				r.seats[m.Seat] = nil
 			}
 			m.Seat = -1
+			delete(r.ready, m.ID)
 			delete(r.members, m.ID)
 		}
+	}
+	if !r.started {
+		r.maybeStartLocked()
 	}
 	r.mu.Unlock()
 	c.close()
@@ -424,6 +430,7 @@ func (r *Room) sit(c *Client, seat int) error {
 	}
 	m.Seat = seat
 	r.seats[seat] = m
+	delete(r.ready, m.ID)
 	r.addLogLocked(m.Name + " 入座")
 	return nil
 }
@@ -441,24 +448,57 @@ func (r *Room) stand(c *Client) error {
 	if m.Seat >= 0 && m.Seat < len(r.seats) && r.seats[m.Seat] == m {
 		r.seats[m.Seat] = nil
 	}
+	delete(r.ready, m.ID)
 	m.Seat = -1
+	r.maybeStartLocked()
 	return nil
 }
 
-func (r *Room) start(c *Client) error {
+// toggleReady 切换自己的准备状态；所有已入座的真人全部准备后才真正开局。
+func (r *Room) toggleReady(c *Client) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.started {
 		return errors.New("比赛已经开始")
 	}
-	humans := 0
+	m := c.member
+	if m == nil || m.Seat < 0 {
+		return errors.New("先入座再准备")
+	}
+	r.ready[m.ID] = !r.ready[m.ID]
+	if r.ready[m.ID] {
+		r.addLogLocked(m.Name + " 已准备")
+	} else {
+		r.addLogLocked(m.Name + " 取消准备")
+	}
+	r.maybeStartLocked()
+	return nil
+}
+
+func (r *Room) readyStatsLocked() (ready, seated int, all bool) {
 	for _, m := range r.seats {
-		if m != nil {
-			humans++
+		if m == nil {
+			continue
+		}
+		seated++
+		if r.ready[m.ID] {
+			ready++
 		}
 	}
-	if humans == 0 {
-		return errors.New("至少要有一个人入座")
+	return ready, seated, seated > 0 && ready == seated
+}
+
+func (r *Room) maybeStartLocked() {
+	_, seated, all := r.readyStatsLocked()
+	if !all {
+		return
+	}
+	r.startLocked(seated)
+}
+
+func (r *Room) startLocked(humans int) {
+	if r.started || humans <= 0 {
+		return
 	}
 	r.humans = humans
 
@@ -487,10 +527,37 @@ func (r *Room) start(c *Client) error {
 
 	r.game = engine.NewGame(players, HandsPerLevel)
 	r.started = true
+	r.ready = make(map[string]bool)
 	r.log = nil
 	r.chat = nil
 	r.addLogLocked(fmt.Sprintf("比赛开始：%d 名真人 + %d 名电脑，起始筹码 %d", humans, engine.MaxSeats-humans, StartingChips))
 	r.startHandLocked()
+}
+
+// quitTable 彻底退出本局：当前手弃牌，筹码留在桌上作死钱，座位释放。
+func (r *Room) quitTable(c *Client) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	m := c.member
+	if m == nil || m.Seat < 0 {
+		return errors.New("你没有入座")
+	}
+	seat := m.Seat
+	delete(r.ready, m.ID)
+	if r.started && r.game != nil {
+		r.game.LeaveTable(seat)
+		r.addLogLocked(m.Name + " 站起来，退出本局")
+		if r.game.Phase == engine.PhaseHandOver {
+			r.game.CheckEnd()
+		}
+	}
+	if seat >= 0 && seat < len(r.seats) && r.seats[seat] == m {
+		r.seats[seat] = nil
+	}
+	m.Seat = -1
+	if !r.started {
+		r.maybeStartLocked()
+	}
 	return nil
 }
 
@@ -618,7 +685,11 @@ func (r *Room) handle(c *Client, m inMsg) {
 			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
 		}
 	case "start":
-		if err := r.start(c); err != nil {
+		if err := r.toggleReady(c); err != nil {
+			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
+		}
+	case "quit":
+		if err := r.quitTable(c); err != nil {
 			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
 		}
 	case "restart":
@@ -670,6 +741,7 @@ type seatView struct {
 	Dealer bool          `json:"dealer"`
 	SB     bool          `json:"sb"`
 	BB     bool          `json:"bb"`
+	Ready  bool          `json:"ready"`
 	Me     bool          `json:"me"`
 	Online bool          `json:"online"`
 }
@@ -706,6 +778,9 @@ type stateView struct {
 	HumanTotal   int                 `json:"humanTotal"`
 	Alive        int                 `json:"alive"`
 	CanStart     bool                `json:"canStart"`
+	ReadyCount   int                 `json:"readyCount"`
+	SeatedCount  int                 `json:"seatedCount"`
+	MeReady      bool                `json:"meReady"`
 	TurnSeconds  int                 `json:"turnSeconds"`
 }
 
@@ -733,11 +808,15 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 				sv.State = "seated"
 				sv.Online = m.Online
 				sv.Me = seat == mySeat
+				sv.Ready = r.ready[m.ID]
 				st.HumanTotal++
 			}
 			st.Seats[seat] = sv
 		}
-		st.CanStart = st.HumanTotal > 0
+		st.ReadyCount, st.SeatedCount, st.CanStart = r.readyStatsLocked()
+		if c.member != nil {
+			st.MeReady = r.ready[c.member.ID]
+		}
 		return st
 	}
 

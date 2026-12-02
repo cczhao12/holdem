@@ -586,6 +586,83 @@ func (g *Game) ForceFold(seat int) {
 	}
 }
 
+// LeaveTable 让某个座位彻底退出本局：当前手弃牌，筹码留在桌上作死钱，人从牌局出局。
+func (g *Game) LeaveTable(seat int) {
+	if seat < 0 || seat >= len(g.Players) {
+		return
+	}
+	p := g.Players[seat]
+	if p == nil {
+		return
+	}
+	wasActing := g.Acting == seat
+	if g.bettingPhase() && p.Status != Folded && p.Status != Out {
+		p.Status = Folded
+		p.Acted = true
+		p.Action = "离桌"
+	}
+	p.Managed = false
+	p.Chips = 0
+	p.Status = Out
+	if wasActing {
+		g.afterAction(seat)
+	}
+}
+
+// CheckEnd 判定比赛是否结束（手牌结束后、或有人退桌后调用）。
+func (g *Game) CheckEnd() {
+	if g.Over {
+		return
+	}
+	alive := g.aliveCount()
+	humans := g.humanAlive()
+
+	if alive <= 1 {
+		g.Over = true
+		g.Phase = PhaseOver
+		for _, p := range g.Players {
+			if p.Chips > 0 {
+				g.WinnerName = p.Name
+			}
+		}
+		if g.WinnerName == "" {
+			g.WinnerName = "无人"
+		}
+		return
+	}
+
+	// 真人全部出局：比赛结束，筹码最多的电脑获胜
+	if g.HumanAtStart > 0 && humans == 0 {
+		g.Over = true
+		g.Phase = PhaseOver
+		best := 0
+		for _, p := range g.Players {
+			if p.Chips > best {
+				best = p.Chips
+				g.WinnerName = p.Name
+			}
+		}
+		if g.WinnerName == "" {
+			g.WinnerName = "电脑玩家"
+		}
+		return
+	}
+
+	// 人类只剩最后一个时比赛结束（开局至少两名人类才启用此规则）
+	if g.HumanAtStart >= 2 && humans <= 1 {
+		g.Over = true
+		g.Phase = PhaseOver
+		for _, p := range g.Players {
+			if p.Chips > 0 && !p.Bot {
+				g.WinnerName = p.Name
+			}
+		}
+		if g.WinnerName == "" {
+			g.WinnerName = "电脑玩家"
+		}
+	}
+}
+
 func (g *Game) afterAction(seat int) {
 	g.Acting = -1
 	if g.inHandCount() <= 1 {
@@ -902,51 +979,5 @@ func (g *Game) finishHand() {
 		g.applyLevel(g.Level + 1)
 	}
 
-	alive := g.aliveCount()
-	humans := g.humanAlive()
-
-	if alive <= 1 {
-		g.Over = true
-		g.Phase = PhaseOver
-		for _, p := range g.Players {
-			if p.Chips > 0 {
-				g.WinnerName = p.Name
-			}
-		}
-		if g.WinnerName == "" {
-			g.WinnerName = "无人"
-		}
-		return
-	}
-
-	// 真人全部出局：比赛结束，筹码最多的电脑获胜
-	if g.HumanAtStart > 0 && humans == 0 {
-		g.Over = true
-		g.Phase = PhaseOver
-		best := 0
-		for _, p := range g.Players {
-			if p.Chips > best {
-				best = p.Chips
-				g.WinnerName = p.Name
-			}
-		}
-		if g.WinnerName == "" {
-			g.WinnerName = "电脑玩家"
-		}
-		return
-	}
-
-	// 人类只剩最后一个时比赛结束（开局至少两名人类才启用此规则）
-	if g.HumanAtStart >= 2 && humans <= 1 {
-		g.Over = true
-		g.Phase = PhaseOver
-		for _, p := range g.Players {
-			if p.Chips > 0 && !p.Bot {
-				g.WinnerName = p.Name
-			}
-		}
-		if g.WinnerName == "" {
-			g.WinnerName = "电脑玩家"
-		}
-	}
+	g.CheckEnd()
 }

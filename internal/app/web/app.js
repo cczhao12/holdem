@@ -19,6 +19,7 @@
     awaybar: $('#awaybar'),
     btnAway: $('#btn-away'),
     btnBack: $('#btn-back'),
+    btnQuit: $('#btn-quit'),
     btnRaiseConfirm: $('#btn-raise-confirm'),
     btnRaiseCancel: $('#btn-raise-cancel'),
     stepUp: $('#step-up'),
@@ -265,8 +266,11 @@
 
     if (!s.started) {
       if (mySeat >= 0) {
-        el.lobbybarInfo.textContent = `已入座 ${s.humanTotal} 人 · 空位由电脑补齐`;
-        el.turninfo.textContent = '准备好了就开始，电脑会坐满 6 人';
+        el.lobbybarInfo.textContent = `已准备 ${s.readyCount}/${s.seatedCount} 人 · 空位由电脑补齐`;
+        el.turninfo.textContent = s.meReady
+          ? '已准备，等待其他玩家…'
+          : '全部玩家准备后开局';
+        $('#btn-start').textContent = s.meReady ? '取消准备' : '准备';
         el.turninfo.classList.remove('mine');
       } else {
         el.turninfo.textContent = '你还没有入座';
@@ -391,7 +395,7 @@
       const taken = p.state !== 'empty';
       if (taken && p.seat === selectedSeat) selectedSeat = -1;
       const sel = !taken && p.seat === selectedSeat;
-      return `<button data-seat="${p.seat}" class="${sel ? 'selected' : ''}" ${taken ? 'disabled' : ''}>${p.seat + 1} 号 · ${taken ? esc(p.name) : '空位'}</button>`;
+      return `<button data-seat="${p.seat}" class="${sel ? 'selected' : ''}" ${taken ? 'disabled' : ''}>${p.seat + 1} 号 · ${taken ? esc(p.name) + (p.ready ? ' ✓' : '') : '空位'}</button>`;
     }).join('');
     paint(el.seatpick, html, 'pick');
     updateSitBtn();
@@ -471,6 +475,27 @@
   });
 
   el.btnBack.addEventListener('click', () => send({ t: 'back' }));
+
+  // 站起来是终局操作，点两下才生效
+  let quitArmedUntil = 0;
+  let quitTimer = 0;
+  el.btnQuit.addEventListener('click', () => {
+    const now = Date.now();
+    if (now < quitArmedUntil) {
+      clearTimeout(quitTimer);
+      quitArmedUntil = 0;
+      el.btnQuit.textContent = '站起来';
+      send({ t: 'quit' });
+      return;
+    }
+    quitArmedUntil = now + 4000;
+    el.btnQuit.textContent = '确定退出？';
+    clearTimeout(quitTimer);
+    quitTimer = setTimeout(() => {
+      quitArmedUntil = 0;
+      el.btnQuit.textContent = '站起来';
+    }, 4000);
+  });
 
   $('#btn-close-result').addEventListener('click', () => {
     dismissed = true;

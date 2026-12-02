@@ -526,6 +526,9 @@ main {
   font-weight: 600;
 }
 
+.btn.danger { border-color: rgba(201, 72, 60, .55); color: #f0b1a9; }
+.btn.danger:hover:not(:disabled) { background: rgba(201, 72, 60, .18); }
+
 .lobbybar, .spectate {
   display: flex;
   align-items: center;
