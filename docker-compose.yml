@@ -1,0 +1,11 @@
+services:
+  holdem:
+    build: .
+    image: holdem:latest
+    container_name: holdem
+    restart: unless-stopped
+    ports:
+      - "28083:28083"
+    environment:
+      TZ: Asia/Shanghai
+      POKER_PORT: "28083"

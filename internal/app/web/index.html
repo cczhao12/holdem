@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2f21">
+<title>德州牌桌 · 联机版</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>♠</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="pip">♠</span><span>德州牌桌</span></div>
+  <div class="stats">
+    <div class="stat"><label>盲注</label><b id="stat-blinds">—</b></div>
+    <div class="stat"><label>手数</label><b id="stat-hand">—</b></div>
+    <div class="stat"><label>在桌</label><b id="stat-alive">—</b></div>
+    <div class="stat"><label>涨盲</label><b id="stat-next">—</b></div>
+  </div>
+  <div class="conn" id="conn"><i></i><span>连接中</span></div>
+</header>
+
+<main>
+  <section class="table-area">
+    <div class="table" id="table">
+      <div class="felt">
+        <div class="center">
+          <div class="pot"><span>底池</span><b id="pot">0</b></div>
+          <div class="board" id="board"></div>
+          <div class="street" id="street">等待开始</div>
+        </div>
+      </div>
+      <div class="seats" id="seats"></div>
+    </div>
+
+    <div class="actionbar">
+      <div class="turninfo" id="turninfo">正在连接…</div>
+
+      <div class="lobbybar hidden" id="lobbybar">
+        <span id="lobbybar-info">已入座 1 人</span>
+        <button class="btn primary" id="btn-start">开始比赛（电脑补齐 6 人）</button>
+        <button class="btn ghost" id="btn-leave">离座</button>
+      </div>
+
+      <div class="actions hidden" id="actions">
+        <button class="btn fold" data-act="fold">弃牌</button>
+        <button class="btn call" data-act="call" id="btn-call">过牌</button>
+        <button class="btn raise" data-act="raise" id="btn-raise">加注</button>
+        <button class="btn allin" data-act="allin">全下</button>
+      </div>
+
+      <div class="raisebox hidden" id="raisebox">
+        <div class="raisehead">
+          <span>加注到</span>
+          <input type="number" id="raise-amount" inputmode="numeric">
+          <span class="unit">筹码</span>
+        </div>
+        <input type="range" id="raise-slider">
+        <div class="quick">
+          <button data-q="0.5">½ 池</button>
+          <button data-q="0.75">¾ 池</button>
+          <button data-q="1">1 池</button>
+        </div>
+      </div>
+
+      <div class="spectate hidden" id="spectate">
+        <span>你正在旁观</span>
+        <button class="btn ghost" id="btn-opensit">找一个座位</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="log">牌局记录</button>
+      <button class="tab" data-tab="chat">聊天</button>
+    </div>
+    <div class="list" id="log"></div>
+    <div class="list chatlist hidden" id="chatlist"></div>
+    <form class="chatform hidden" id="chatform">
+      <input id="chatinput" maxlength="80" autocomplete="off" placeholder="说点什么…">
+      <button type="submit">发送</button>
+    </form>
+  </aside>
+</main>
+
+<div class="overlay" id="lobby">
+  <div class="modal">
+    <h1>德州牌桌</h1>
+    <p class="sub">局域网 6 人桌 · 电脑自动补位 · 淘汰不补码</p>
+
+    <label class="field">
+      <span>你的昵称</span>
+      <input id="nickname" maxlength="10" placeholder="随便起个名字" autocomplete="off">
+    </label>
+
+    <div class="seatpick" id="seatpick"></div>
+
+    <div class="modal-actions">
+      <button class="btn primary" id="btn-sit">坐下</button>
+      <button class="btn ghost" id="btn-watch">先旁观</button>
+    </div>
+    <p class="hint" id="lobby-hint">点一个空位坐下。人不够时，电脑会补齐到 6 人。</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="result">
+  <div class="modal">
+    <h1 id="result-title">比赛结束</h1>
+    <p class="sub" id="result-sub"></p>
+    <div class="modal-actions">
+      <button class="btn primary" id="btn-restart">重新开一局</button>
+      <button class="btn ghost" id="btn-close-result">看看牌桌</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

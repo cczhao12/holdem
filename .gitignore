@@ -1,0 +1,6 @@
+holdem
+holdem.exe
+*.tar.gz
+*.zip
+data/
+.DS_Store
