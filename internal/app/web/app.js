@@ -533,6 +533,12 @@
     el.result.classList.add('hidden');
   });
 
+  $('#btn-result-leave').addEventListener('click', () => {
+    dismissed = true;
+    el.result.classList.add('hidden');
+    send({ t: 'quit' });
+  });
+
   $('#btn-restart').addEventListener('click', () => {
     dismissed = true;
     el.result.classList.add('hidden');
