@@ -4,3 +4,4 @@ holdem.exe
 *.zip
 data/
 .DS_Store
+*.log
