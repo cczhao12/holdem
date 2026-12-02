@@ -517,13 +517,11 @@ func (r *Room) startLocked(humans int) {
 
 	names := append([]string(nil), botNames...)
 	mrand.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
-	styles := engine.BotStyleKeys()
-	mrand.Shuffle(len(styles), func(i, j int) { styles[i], styles[j] = styles[j], styles[i] })
 	bi := 0
 	for seat := range players {
 		if players[seat] == nil {
 			players[seat] = &engine.Player{
-				Name: names[bi%len(names)], Bot: true, Seat: seat, Style: styles[bi%len(styles)],
+				Name: names[bi%len(names)], Bot: true, Seat: seat, Traits: engine.BotTraits(),
 				Chips: StartingChips, Status: engine.Active,
 			}
 			bi++

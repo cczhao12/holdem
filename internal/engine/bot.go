@@ -1,5 +1,7 @@
 package engine
 
+import "math/rand"
+
 // 电脑玩家的决策：蒙特卡洛算胜率 + 底池赔率 + 少量随机化。
 // 每个电脑带一种性格（稳健/谨慎/激进/诈唬/跟注/莽夫），
 // 性格只改阈值和概率，不增加算力开销。
@@ -44,11 +46,78 @@ func BotStyleLabel(key string) string {
 	return botStyles[0].Label
 }
 
-func styleOf(p *Player) botStyle {
-	for _, s := range botStyles {
-		if s.Key == p.Style {
-			return s
+// BotTraits 生成一组性格权重：主人格占一半以上，另外 1–2 个副人格分剩下的。
+func BotTraits() []float64 {
+	n := len(botStyles)
+	w := make([]float64, n)
+	primary := rand.Intn(n)
+	main := 0.5 + rand.Float64()*0.2 // 主人格 50%–70%
+	w[primary] = main
+	rest := 1 - main
+
+	count := 1
+	if rand.Float64() < 0.5 {
+		count = 2
+	}
+	picks := make([]int, 0, 2)
+	for len(picks) < count {
+		j := rand.Intn(n)
+		if j == primary {
+			continue
 		}
+		dup := false
+		for _, k := range picks {
+			if k == j {
+				dup = true
+			}
+		}
+		if !dup {
+			picks = append(picks, j)
+		}
+	}
+	if len(picks) == 1 {
+		w[picks[0]] = rest
+	} else {
+		a := 0.35 + rand.Float64()*0.3
+		w[picks[0]] = rest * a
+		w[picks[1]] = rest * (1 - a)
+	}
+	return w
+}
+
+// pickWeighted 按权重随机挑一个下标。
+func pickWeighted(rnd *rand.Rand, w []float64) int {
+	sum := 0.0
+	for _, v := range w {
+		sum += v
+	}
+	if sum <= 0 {
+		return 0
+	}
+	x := rnd.Float64() * sum
+	for i, v := range w {
+		x -= v
+		if x <= 0 {
+			return i
+		}
+	}
+	return len(w) - 1
+}
+
+// rollMoods 每手牌开始前给每个电脑重新定一次「本手性格」，
+// 主人格权重最大，但不是每手都按主人格来，偶尔会露出别的面。
+func (g *Game) rollMoods() {
+	for _, p := range g.Players {
+		if p == nil || (!p.Bot && !p.Managed) || len(p.Traits) != len(botStyles) {
+			continue
+		}
+		p.Mood = pickWeighted(g.rnd, p.Traits)
+	}
+}
+
+func styleOf(p *Player) botStyle {
+	if p.Mood >= 0 && p.Mood < len(botStyles) {
+		return botStyles[p.Mood]
 	}
 	return botStyles[0]
 }

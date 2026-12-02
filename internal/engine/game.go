@@ -55,8 +55,9 @@ type Player struct {
 	ID      string
 	Name    string
 	Bot     bool
-	Managed bool // 真人离开后由电脑托管
-	Style   string
+	Managed bool      // 真人离开后由电脑托管
+	Traits  []float64 // 性格权重，主人格占大头，副人格占小头
+	Mood    int       // 本手牌表现出的性格下标
 	Seat    int
 	Chips   int
 	Hole    [2]Card
@@ -262,6 +263,7 @@ func (g *Game) StartHand() {
 	g.HandNo++
 	g.Phase = PhasePreflop
 	g.Board = nil
+	g.rollMoods()
 	g.Showdown = nil
 	g.CurrentBet = 0
 	g.LastRaise = g.BigBlind

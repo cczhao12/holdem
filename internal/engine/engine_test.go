@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"testing"
 	"time"
@@ -295,10 +296,51 @@ func TestBotStyles(t *testing.T) {
 			t.Fatalf("性格 %s 缺少中文名", k)
 		}
 	}
-	// 未设置性格的电脑回落到稳健
-	p := &Player{Style: ""}
-	if styleOf(p).Key != "solid" {
-		t.Fatalf("默认性格应为 solid，实际 %s", styleOf(p).Key)
+
+	w := BotTraits()
+	if len(w) != len(keys) {
+		t.Fatalf("权重数量应等于性格数量: %d vs %d", len(w), len(keys))
+	}
+	sum, max := 0.0, 0.0
+	for _, v := range w {
+		sum += v
+		if v > max {
+			max = v
+		}
+	}
+	if math.Abs(sum-1) > 1e-9 {
+		t.Fatalf("权重之和应为 1，实际 %v", sum)
+	}
+	if max < 0.5 {
+		t.Fatalf("主人格权重应不低于 0.5，实际 %v", max)
+	}
+}
+
+// TestMoodVaries 性格不是写死的：同一个电脑在不同手牌里会露出不同的一面。
+func TestMoodVaries(t *testing.T) {
+	ps := []*Player{
+		{Seat: 0, Chips: 1000, Bot: true, Traits: []float64{0.65, 0.35, 0, 0, 0, 0}},
+		{Seat: 1, Chips: 1000}, {Seat: 2, Chips: 1000},
+		{Seat: 3, Chips: 1000}, {Seat: 4, Chips: 1000}, {Seat: 5, Chips: 1000},
+	}
+	g := NewGame(ps, 10)
+	seen := map[int]bool{}
+	aggro := 0
+	for i := 0; i < 400; i++ {
+		g.rollMoods()
+		seen[ps[0].Mood] = true
+		if ps[0].Mood == 1 {
+			aggro++
+		}
+	}
+	if len(seen) < 2 {
+		t.Fatalf("性格应当随牌局变化，实际只出现 %d 种", len(seen))
+	}
+	if aggro == 0 || aggro > 400*0.6 {
+		t.Fatalf("副人格出现频率不合理: %d/400", aggro)
+	}
+	if ps[1].Mood != 0 {
+		t.Fatalf("没有性格权重的玩家应回落到稳健")
 	}
 }
 
