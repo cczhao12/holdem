@@ -5,3 +5,4 @@ holdem.exe
 data/
 .DS_Store
 *.log
+dist/

@@ -43,15 +43,29 @@ POKER_PORT=28083 ./holdem
 
 ### Docker
 
+不需要 Docker Hub 账号，也不需要任何镜像仓库——镜像在本地构建，只打一个本地标签：
+
 ```bash
 docker compose up -d --build
 ```
 
-或者：
+或者手动：
 
 ```bash
 docker build -t holdem .
 docker run -d --name holdem -p 28083:28083 --restart unless-stopped holdem
+```
+
+如果 NAS 拉不动基础镜像（`golang:1.25-alpine` / `alpine:3.21`），两种办法：
+
+1. 在飞牛的 Docker 设置里配一个镜像加速地址；
+2. 换基础镜像源构建：
+
+```bash
+docker compose build \
+  --build-arg GO_IMAGE=docker.m.daocloud.io/library/golang:1.25-alpine \
+  --build-arg RUNTIME_IMAGE=docker.m.daocloud.io/library/alpine:3.21
+docker compose up -d
 ```
 
 ### 飞牛 NAS
