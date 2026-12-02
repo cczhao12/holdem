@@ -279,7 +279,7 @@ main {
 .plate {
   position: relative;
   width: 100%;
-  padding: 5px 8px 6px;
+  padding: 6px 8px 7px;
   border-radius: 10px;
   background: rgba(6, 20, 14, .82);
   border: 1px solid rgba(226, 189, 119, .16);
@@ -290,7 +290,7 @@ main {
 .seat.me .plate { border-color: rgba(226, 189, 119, .55); }
 
 .nm {
-  font-size: 12px;
+  font-size: clamp(13px, 1.5vw, 17px);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -302,7 +302,7 @@ main {
 }
 
 .nm .badge {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   color: #bcd0c4;
   background: rgba(255, 255, 255, .1);
@@ -312,7 +312,7 @@ main {
 }
 
 .ch {
-  font-size: 12px;
+  font-size: clamp(13px, 1.45vw, 16px);
   color: var(--gold);
   font-variant-numeric: tabular-nums;
   margin-top: 1px;
@@ -974,7 +974,7 @@ main {
 
 @media (max-width: 420px) {
   .stat:nth-child(3) { display: none; }
-  .seat { width: 76px; }
-  .nm { font-size: 11px; }
-  .ch { font-size: 11px; }
+  .seat { width: 78px; }
+  .nm { font-size: 12.5px; }
+  .ch { font-size: 12.5px; }
 }
