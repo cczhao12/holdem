@@ -1,0 +1,17 @@
+# 国内网络用这个文件构建：docker compose -f docker-compose.cn.yml up -d --build
+# 如果 daocloud 镜像源不通，把下面两个地址换成你能访问的 Docker 镜像加速地址即可
+services:
+  holdem:
+    build:
+      context: .
+      args:
+        GO_IMAGE: docker.m.daocloud.io/library/golang:1.25-alpine
+        RUNTIME_IMAGE: docker.m.daocloud.io/library/alpine:3.21
+    image: holdem:latest
+    container_name: holdem
+    restart: unless-stopped
+    ports:
+      - "28083:28083"
+    environment:
+      TZ: Asia/Shanghai
+      POKER_PORT: "28083"
