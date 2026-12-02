@@ -520,16 +520,12 @@ func (r *Room) startLocked(humans int) {
 	styles := engine.BotStyleKeys()
 	mrand.Shuffle(len(styles), func(i, j int) { styles[i], styles[j] = styles[j], styles[i] })
 	bi := 0
-	var botDesc []string
 	for seat := range players {
 		if players[seat] == nil {
-			name := names[bi%len(names)]
-			st := styles[bi%len(styles)]
 			players[seat] = &engine.Player{
-				Name: name, Bot: true, Seat: seat, Style: st,
+				Name: names[bi%len(names)], Bot: true, Seat: seat, Style: styles[bi%len(styles)],
 				Chips: StartingChips, Status: engine.Active,
 			}
-			botDesc = append(botDesc, fmt.Sprintf("%s(%s)", name, engine.BotStyleLabel(st)))
 			bi++
 		}
 	}
@@ -540,9 +536,6 @@ func (r *Room) startLocked(humans int) {
 	r.log = nil
 	r.chat = nil
 	r.addLogLocked(fmt.Sprintf("比赛开始：%d 名真人 + %d 名电脑，起始筹码 %d", humans, engine.MaxSeats-humans, StartingChips))
-	if len(botDesc) > 0 {
-		r.addLogLocked("电脑阵容：" + strings.Join(botDesc, "、"))
-	}
 	r.startHandLocked()
 }
 
@@ -766,8 +759,6 @@ type seatView struct {
 	Bet    int           `json:"bet"`
 	State  string        `json:"state"`
 	Bot    bool          `json:"bot"`
-	Style  string        `json:"style"`
-	StyleK string        `json:"styleKey"`
 	Away   bool          `json:"away"`
 	Action string        `json:"action"`
 	Cards  []engine.Card `json:"cards"`
@@ -905,10 +896,6 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 			sv.Bet = p.Bet
 			sv.State = p.Status.String()
 			sv.Bot = p.Bot
-			if p.Bot {
-				sv.Style = engine.BotStyleLabel(p.Style)
-				sv.StyleK = p.Style
-			}
 			sv.Away = p.Managed
 			sv.Action = p.Action
 			sv.Winner = p.Winner

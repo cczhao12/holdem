@@ -311,13 +311,6 @@ main {
   white-space: nowrap;
 }
 
-.nm .badge.style-solid { color: #c3d4c8; }
-.nm .badge.style-tight { color: #9fc3e0; background: rgba(120, 170, 220, .16); }
-.nm .badge.style-aggro { color: #f0b1a9; background: rgba(220, 110, 95, .18); }
-.nm .badge.style-bluff { color: #e0b6f0; background: rgba(190, 120, 220, .18); }
-.nm .badge.style-caller { color: #ded39b; background: rgba(210, 190, 90, .16); }
-.nm .badge.style-maniac { color: #f5a374; background: rgba(230, 140, 60, .2); }
-
 .ch {
   font-size: 12px;
   color: var(--gold);
