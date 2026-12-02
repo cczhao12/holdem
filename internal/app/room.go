@@ -555,6 +555,12 @@ func (r *Room) quitTable(c *Client) error {
 		r.seats[seat] = nil
 	}
 	m.Seat = -1
+	// 赛后最后一个人也走了，直接把牌桌收回大厅，避免没人能点「再来一局」
+	if r.started && r.game != nil && r.game.Phase == engine.PhaseOver && r.seatedHumansLocked() == 0 {
+		r.resetToLobbyLocked()
+		r.addLogLocked("牌局已结束，回到大厅")
+		return nil
+	}
 	if !r.started {
 		r.maybeStartLocked()
 	}
@@ -570,15 +576,31 @@ func (r *Room) restart(c *Client) error {
 	if r.game != nil && r.game.Phase != engine.PhaseOver {
 		return errors.New("比赛还没结束")
 	}
+	r.resetToLobbyLocked()
+	r.addLogLocked("牌桌已重置，可以重新开始")
+	return nil
+}
+
+func (r *Room) seatedHumansLocked() int {
+	n := 0
+	for _, m := range r.seats {
+		if m != nil {
+			n++
+		}
+	}
+	return n
+}
+
+func (r *Room) resetToLobbyLocked() {
 	r.game = nil
 	r.started = false
+	r.ready = make(map[string]bool)
+	r.bubbles = make(map[int]chatBubble)
 	r.log = nil
 	r.chat = nil
 	r.botAt = time.Time{}
 	r.turnEnd = time.Time{}
 	r.handEndAt = time.Time{}
-	r.addLogLocked("牌桌已重置，可以重新开始")
-	return nil
 }
 
 func (r *Room) setAway(c *Client, away bool) error {

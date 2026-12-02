@@ -21,6 +21,7 @@
     btnAway: $('#btn-away'),
     btnBack: $('#btn-back'),
     btnQuit: $('#btn-quit'),
+    overbar: $('#overbar'),
     btnRaiseConfirm: $('#btn-raise-confirm'),
     btnRaiseCancel: $('#btn-raise-cancel'),
     stepUp: $('#step-up'),
@@ -262,8 +263,9 @@
     if (!myTurn && raiseOpen) raiseOpen = false;
 
     el.lobbybar.classList.toggle('hidden', s.started || mySeat < 0);
-    el.actions.classList.toggle('hidden', !running || away);
-    el.awaybar.classList.toggle('hidden', !away);
+    el.actions.classList.toggle('hidden', !running || away || over);
+    el.awaybar.classList.toggle('hidden', !away || over);
+    el.overbar.classList.toggle('hidden', !(running && over));
     el.btnAway.classList.toggle('hidden', !running || away || over);
     el.raisepanel.classList.toggle('hidden', !(myTurn && raiseOpen && s.canRaise));
 
@@ -536,6 +538,9 @@
     el.result.classList.add('hidden');
     send({ t: 'restart' });
   });
+
+  $('#btn-again').addEventListener('click', () => send({ t: 'restart' }));
+  $('#btn-exit').addEventListener('click', () => send({ t: 'quit' }));
 
   function openRaise() {
     if (!st || !st.canRaise) return;

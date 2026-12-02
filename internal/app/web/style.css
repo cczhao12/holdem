@@ -570,6 +570,13 @@ main {
   min-height: 38px;
 }
 
+.overbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
 .raisepanel {
   position: fixed;
   left: 50%;
