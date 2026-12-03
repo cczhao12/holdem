@@ -132,6 +132,47 @@ func clamp01(v float64) float64 {
 	return v
 }
 
+// BotWantsReveal 电脑是否愿意主动亮牌。
+// 逻辑接近真人：牌力越强越愿意给别人看；拿弱牌赢下时通常盖掉，
+// 但爱诈唬/凶的性格会偶尔亮出来做形象。
+func (g *Game) BotWantsReveal(seat int) bool {
+	p := g.Players[seat]
+	if p == nil || p.Shown || p.Winner <= 0 || !p.Hole[0].Valid() {
+		return false
+	}
+	st := styleOf(p)
+
+	var chance float64
+	if len(g.Board) < 3 {
+		// 翻前就收下，没摊牌，亮出来多半是广告
+		chance = 0.18
+	} else {
+		cards := make([]Card, 0, 7)
+		cards = append(cards, p.Hole[0], p.Hole[1])
+		cards = append(cards, g.Board...)
+		switch cat := Best(cards).Cat; {
+		case cat >= CatFullHouse:
+			chance = 0.80
+		case cat >= CatStraight:
+			chance = 0.55
+		case cat == CatTrips:
+			chance = 0.42
+		case cat == CatTwoPair:
+			chance = 0.30
+		case cat == CatPair:
+			chance = 0.15
+		default:
+			chance = 0.05
+		}
+	}
+	chance *= 0.55 + 0.45*st.Bluff
+	chance *= 0.7 + 0.3*st.Aggr
+	if chance > 0.9 {
+		chance = 0.9
+	}
+	return g.rnd.Float64() < chance
+}
+
 // BotAct 返回电脑玩家要执行的动作与金额。
 func (g *Game) BotAct(seat int) (string, int) {
 	p := g.Players[seat]

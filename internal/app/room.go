@@ -116,6 +116,8 @@ type Room struct {
 	ready     map[string]bool
 	botAt     time.Time
 	handEndAt time.Time
+	revealAt  time.Time
+	pausePlus bool
 	turnEnd   time.Time
 	turnSecs  int
 	botSeeded int
@@ -156,7 +158,17 @@ func (r *Room) tick() {
 	case engine.PhaseHandOver:
 		if r.handEndAt.IsZero() {
 			r.handEndAt = g.HandEnded.Add(HandPause * time.Second)
+			r.pausePlus = false
+			r.revealAt = time.Time{}
+			if r.botRevealPendingLocked() {
+				// 留一点时间先让结果落地，再让电脑决定亮不亮
+				r.revealAt = now.Add(1200 * time.Millisecond)
+			}
 			return
+		}
+		if !r.revealAt.IsZero() && !now.Before(r.revealAt) {
+			r.applyBotRevealsLocked()
+			r.revealAt = time.Time{}
 		}
 		if now.Before(r.handEndAt) {
 			return
@@ -323,6 +335,59 @@ func cardCN(c engine.Card) string {
 		return "?"
 	}
 	return engine.RankName(c.Rank()) + suitCN[c.Suit()]
+}
+
+func holeText(p *engine.Player) string {
+	return cardCN(p.Hole[0]) + " " + cardCN(p.Hole[1])
+}
+
+func (r *Room) botRevealPendingLocked() bool {
+	g := r.game
+	if g == nil {
+		return false
+	}
+	for _, p := range g.Players {
+		if p == nil || (!p.Bot && !p.Managed) {
+			continue
+		}
+		if p.Winner > 0 && !p.Shown && p.Hole[0].Valid() {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Room) applyBotRevealsLocked() {
+	g := r.game
+	if g == nil || g.Phase != engine.PhaseHandOver {
+		return
+	}
+	now := time.Now()
+	for _, p := range g.Players {
+		if p == nil || (!p.Bot && !p.Managed) {
+			continue
+		}
+		if p.Winner <= 0 || p.Shown || !g.BotWantsReveal(p.Seat) {
+			continue
+		}
+		if g.Reveal(p.Seat) {
+			r.addLogLocked(fmt.Sprintf("%s 主动亮牌：%s", p.Name, holeText(p)))
+			r.extendPauseLocked(now)
+		}
+	}
+}
+
+// extendPauseLocked 亮牌后结算停留延长 3 秒，每手最多延一次。
+func (r *Room) extendPauseLocked(now time.Time) {
+	if r.pausePlus {
+		return
+	}
+	r.pausePlus = true
+	end := r.handEndAt.Add(3 * time.Second)
+	if end.Before(now.Add(3 * time.Second)) {
+		end = now.Add(3 * time.Second)
+	}
+	r.handEndAt = end
 }
 
 func newID() string {
@@ -570,6 +635,26 @@ func (r *Room) quitTable(c *Client) error {
 	return nil
 }
 
+// reveal 人类玩家主动亮牌。
+func (r *Room) reveal(c *Client) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.started || r.game == nil {
+		return errors.New("比赛还没开始")
+	}
+	m := c.member
+	if m == nil || m.Seat < 0 {
+		return errors.New("你没有入座")
+	}
+	if !r.game.Reveal(m.Seat) {
+		return errors.New("现在不能亮牌")
+	}
+	p := r.game.Players[m.Seat]
+	r.addLogLocked(fmt.Sprintf("%s 主动亮牌：%s", p.Name, holeText(p)))
+	r.extendPauseLocked(time.Now())
+	return nil
+}
+
 func (r *Room) restart(c *Client) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -727,6 +812,10 @@ func (r *Room) handle(c *Client, m inMsg) {
 		}
 	case "chat":
 		r.say(c, m.Text)
+	case "reveal":
+		if err := r.reveal(c); err != nil {
+			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
+		}
 	case "away":
 		if err := r.setAway(c, true); err != nil {
 			c.sendJSON(map[string]string{"t": "err", "msg": err.Error()})
@@ -761,6 +850,7 @@ type seatView struct {
 	Action string        `json:"action"`
 	Cards  []engine.Card `json:"cards"`
 	Winner int           `json:"winner"`
+	Shown  bool          `json:"shown"`
 	Hand   string        `json:"hand"`
 	Bubble string        `json:"bubble"`
 	Dealer bool          `json:"dealer"`
@@ -897,6 +987,7 @@ func (r *Room) snapshotLocked(c *Client) stateView {
 			sv.Away = p.Managed
 			sv.Action = p.Action
 			sv.Winner = p.Winner
+			sv.Shown = p.Shown
 			sv.Hand = p.Hand
 			sv.Dealer = seat == g.Dealer
 			sv.SB = seat == g.SBSeat

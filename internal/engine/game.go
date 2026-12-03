@@ -571,6 +571,19 @@ func (g *Game) doRaise(p *Player, to int) error {
 	return nil
 }
 
+// Reveal 主动亮牌：只有本手赢家、且还没亮过牌时才允许。
+func (g *Game) Reveal(seat int) bool {
+	if g.Phase != PhaseHandOver || seat < 0 || seat >= len(g.Players) {
+		return false
+	}
+	p := g.Players[seat]
+	if p == nil || p.Shown || p.Winner <= 0 || !p.Hole[0].Valid() {
+		return false
+	}
+	p.Shown = true
+	return true
+}
+
 // ForceFold 让某个座位立即弃牌（玩家中途离开时用），不要求轮到他。
 func (g *Game) ForceFold(seat int) {
 	if !g.bettingPhase() || seat < 0 || seat >= len(g.Players) {

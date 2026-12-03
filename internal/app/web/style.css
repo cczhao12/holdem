@@ -571,6 +571,15 @@ main {
   min-height: 38px;
 }
 
+.revealbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 38px;
+}
+
 .overbar {
   display: flex;
   align-items: center;

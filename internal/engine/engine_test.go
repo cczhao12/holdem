@@ -344,6 +344,30 @@ func TestMoodVaries(t *testing.T) {
 	}
 }
 
+func TestRevealOnlyWinner(t *testing.T) {
+	deck := NewDeck()
+	ps := []*Player{
+		{Seat: 0, Chips: 1000, Winner: 120, Hole: [2]Card{deck[0], deck[1]}},
+		{Seat: 1, Chips: 1000, Hole: [2]Card{deck[2], deck[3]}},
+		{Seat: 2}, {Seat: 3}, {Seat: 4}, {Seat: 5},
+	}
+	g := NewGame(ps, 10)
+	g.Phase = PhaseHandOver
+
+	if g.Reveal(1) {
+		t.Fatalf("没赢的人不该能主动亮牌")
+	}
+	if !g.Reveal(0) {
+		t.Fatalf("赢家应该能主动亮牌")
+	}
+	if g.Reveal(0) {
+		t.Fatalf("同一手不能重复亮牌")
+	}
+	if !ps[0].Shown {
+		t.Fatalf("亮牌后应标记为已亮")
+	}
+}
+
 func BenchmarkBotDecide(b *testing.B) {
 	ps := make([]*Player, MaxSeats)
 	for i := range ps {

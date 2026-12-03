@@ -18,6 +18,8 @@
     actionbar: $('#actionbar'),
     raisepanel: $('#raisepanel'),
     awaybar: $('#awaybar'),
+    revealbar: $('#revealbar'),
+    btnReveal: $('#btn-reveal'),
     btnAway: $('#btn-away'),
     btnBack: $('#btn-back'),
     btnQuit: $('#btn-quit'),
@@ -259,11 +261,15 @@
     const running = s.started && mySeat >= 0;
     const away = running && s.meAway;
     const myTurn = running && s.acting === mySeat && !over && !away;
+    const meView = running && s.seats ? s.seats[mySeat] : null;
+    const canReveal = !!(running && !away && s.phase === 'handover' &&
+      meView && meView.winner > 0 && !meView.shown);
 
     if (!myTurn && raiseOpen) raiseOpen = false;
 
     el.lobbybar.classList.toggle('hidden', s.started || mySeat < 0);
-    el.actions.classList.toggle('hidden', !running || away || over);
+    el.actions.classList.toggle('hidden', !running || away || over || canReveal);
+    el.revealbar.classList.toggle('hidden', !canReveal);
     el.awaybar.classList.toggle('hidden', !away || over);
     el.overbar.classList.toggle('hidden', !(running && over));
     el.btnAway.classList.toggle('hidden', !running || away || over);
@@ -506,6 +512,11 @@
   });
 
   el.btnBack.addEventListener('click', () => send({ t: 'back' }));
+
+  el.btnReveal.addEventListener('click', () => {
+    send({ t: 'reveal' });
+    el.revealbar.classList.add('hidden');
+  });
 
   // 站起来是终局操作，点两下才生效
   let quitArmedUntil = 0;
